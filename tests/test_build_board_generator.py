@@ -5837,13 +5837,16 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     """Protects the deploy scopes from a pull request's code.
 
     The caller's ``workflow_run`` and ``issue_comment`` runs can follow any
-    pull request, a fork's included, and its deploy job holds ``pages: write``
-    and ``id-token: write``.
+    pull request, a fork's included, and the called workflow's deploy job
+    holds ``pages: write`` and ``id-token: write``.
 
     The caller's checkout takes the default ref, and only its own workflow
     file and the icon its ``icon`` input names. The template's checkouts take
-    the workflow's own commit. No other ``ref:`` appears, so no step can check
-    out a pull request's head.
+    the workflow's own commit, and no other ``ref:`` appears. A run step could
+    still reach a pull request's head with ``git`` or ``gh``, such as
+    ``gh pr checkout`` or a fetch of ``refs/pull/``, so no line of either
+    workflow outside a comment calls ``git`` or ``gh``, or names a pull
+    request's ref.
     """
     flow = _called()
     assert flow.count("uses: actions/checkout@") == 3
@@ -5860,6 +5863,10 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     assert re.search(r"^ {10}sparse-checkout-cone-mode: false$", caller, re.M)
     assert "repository:" not in caller
     assert "actions/checkout" not in _workflow()
+    for source in (flow, _workflow()):
+        code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+        assert not re.search(r"(?<![\w./-])(?:git|gh)\s", code)
+        assert not re.search(r"refs/pull/|\bpull/\d|head_(?:ref|sha|branch)", code, re.I)
 
 
 def test_every_action_the_called_workflow_runs_is_pinned_to_a_commit() -> None:
@@ -5895,17 +5902,27 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     github-pages environment refuses. ``pull_request_target`` runs on the
     default branch, but GitHub blocks it on public repositories by default
     since 2026-12-02, so every board run it started ended in
-    ``startup_failure``. None of the three is listed, and no trigger is
-    written as a quoted key, which the list below would not read. A push to a
-    pull request reaches the board through ``workflow_run``, which follows
-    CI's completed runs, so that trigger takes no ``branches`` filter: GitHub
-    matches it against the CI run's head branch, which would drop every pull
-    request. The reusable workflow takes ``workflow_call`` and nothing else,
-    so it never runs on its own.
+    ``startup_failure``. None of the three is listed. The file has one ``on:``
+    key, and inside it every line that is not blank or a comment is either a
+    plain trigger key two spaces in or sits four or more spaces in. So a
+    spelling the list below would not read, such as a quoted key, a space
+    before the colon, a tag or YAML's ``?`` form of a key, cannot add a
+    trigger. A push to a pull request reaches the board through
+    ``workflow_run``, which follows CI's completed runs, so that trigger takes
+    no ``branches`` filter: GitHub matches a filter such as
+    ``branches: [main]`` against the CI run's head branch, which would drop
+    pull requests' CI runs. The trigger's block runs to the next key two
+    spaces in, so a comment line inside it does not hide a filter below it.
+    The reusable workflow takes ``workflow_call`` and nothing else, so it
+    never runs on its own.
     """
     flow = _workflow()
+    assert len(re.findall(r"^[\"']?on[\"']?\s*:", flow, re.M)) == 1
     on = flow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    triggers = re.findall(r"^  (\w+):", on, re.M)
+    lines = [line for line in on.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    for line in lines:
+        assert re.fullmatch(r"  \w+:", line) or line.startswith("    "), line
+    triggers = [line.strip()[:-1] for line in lines if not line.startswith("    ")]
     assert triggers == [
         "issues",
         "issue_comment",
@@ -5913,11 +5930,10 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
         "schedule",
         "workflow_dispatch",
     ]
-    assert not re.search(r"^\s+[\"']", on, re.M)
-    assert "workflows: [CI]" in on
-    assert "types: [completed]" in on
-    follow = on.split("  workflow_run:\n", 1)[1].split("\n  # ", 1)[0]
-    assert "branches" not in follow
+    start = lines.index("  workflow_run:") + 1
+    end = next(i for i in range(start, len(lines)) if not lines[i].startswith("    "))
+    follow = lines[start:end]
+    assert follow == ["    workflows: [CI]", "    types: [completed]"]
     called_on = _called().split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
     assert re.findall(r"^  (\w+):", called_on, re.M) == ["workflow_call"]
 

@@ -34,9 +34,11 @@ name: Board
 # https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
 # describes. So a push to a pull request reaches the board through the CI run
 # it starts, which workflow_run below follows, and a merge that closes an
-# issue reaches it through `issues`. A body edit, such as a corrected closing
-# link, and a pull request closed without merging wait for the next run of any
-# kind.
+# issue reaches it through `issues`. Any other pull request change waits for
+# the next run of any kind. That covers a body edit, such as a corrected
+# closing link, a submitted review, a label or title change, a close without
+# merging, and a push to a branch that conflicts with its base, which starts
+# no CI run.
 #
 # The reusable workflow checks out no pull request's code, no step reads the
 # event payload, and every action it runs is named by a commit SHA, which its

@@ -5,7 +5,7 @@ A board written by hand costs session turns on every change and misses any
 change no session saw. This script reads every figure from GitHub and writes
 them as one ``board.json`` beside the page. The reusable workflow
 ``.github/workflows/build-board.yml`` runs it, and each repository's caller,
-``.github/workflows/board.yml``, starts that workflow on every change and on a
+``.github/workflows/board.yml``, starts that workflow on most changes and on a
 schedule. No Claude runs at any step. The judgement the board shows, such as
 which session holds a card and how the owner ranks the work, lives on GitHub
 as labels, links and marker lines.
@@ -258,9 +258,10 @@ def review_complete(
 
 # The file the board's own runs come from. The shared workflow already reads
 # the caller's board under this path, for its sparse checkout and its cron
-# line. A pull_request_target run attaches its check runs to the pull request's
-# head, so a reviewed branch would read as still running while the board
-# rebuilds, and a failed board run as a failed check. The check runs' names do
+# line. A caller that still runs on pull_request_target, as one copied before
+# the template dropped that trigger may, attaches its check runs to the pull
+# request's head, so a reviewed branch would read as still running while the
+# board rebuilds, and a failed board run as a failed check. The check runs' names do
 # not say where they came from: the same file's jobs have been named
 # `board / build`, `build` and `board-build`, and a CI job may be named
 # `board / build` too. The workflow file names the source exactly.

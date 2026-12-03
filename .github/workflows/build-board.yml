@@ -63,10 +63,11 @@ name: Build board
 #    repository, so an issue title expanded into a run step would run as
 #    shell. The generator reads everything through gh, which also makes a
 #    run's output independent of the event that started it.
-# 2. The caller runs on pull_request_target, which carries a write token on
-#    the default branch, so nothing here checks out a pull request's code. The
-#    caller's own checkout takes the default ref, and the other takes this
-#    workflow's commit.
+# 2. The caller's workflow_run and issue_comment runs can follow any pull
+#    request, a fork's included, and this workflow's deploy job holds pages:
+#    write and id-token: write, so nothing here checks out or fetches a pull
+#    request's code. The caller's own checkout takes the default ref, and the
+#    other two take this workflow's commit.
 # 3. Every action is named by a full commit SHA, with its release in a
 #    trailing comment. A tag can be moved to another commit. The deploy job
 #    holds pages: write and id-token: write, and the build job's upload

@@ -258,6 +258,9 @@ a misspelt heading shows up as a count of zero.
 A repository can also ask for a settled rollup. The board's own checks, the
 ones from `.github/workflows/board.yml`, then leave each pull request's
 rollup, so a branch does not read as still running while the board rebuilds.
+Only a caller that still runs on `pull_request_target`, as one copied before
+the template dropped that trigger may, puts the board's checks on a pull
+request's head.
 A skipped check reads as settled, a cancelled one as neither way, and the
 checks are sorted by name. Left out, the rollup lists every check as GitHub
 reports it.

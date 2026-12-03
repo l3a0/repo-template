@@ -5834,18 +5834,26 @@ def test_every_input_is_an_optional_string_that_defaults_to_empty() -> None:
 
 
 def test_nothing_checks_out_a_pull_requests_code() -> None:
-    """Protects the write token ``pull_request_target`` runs with.
+    """Protects the deploy scopes from a pull request's code.
 
-    The caller's checkout takes the default ref, and only its own workflow
-    file and the icon its ``icon`` input names. The template's checkouts take
-    the workflow's own commit. No other ``ref:`` appears, so no step can check
-    out a pull request's head.
+    The caller's ``workflow_run`` and ``issue_comment`` runs can follow any
+    pull request, a fork's included, and the called workflow's deploy job
+    holds ``pages: write`` and ``id-token: write``.
+
+    The test reads ``ref`` and ``repository`` keys written plainly, quoted or
+    with a space before the colon. The caller's checkout step holds neither
+    key, so it takes the default ref, and it names its workflow file and the
+    icon its ``icon`` input names. Each other ``ref`` is the workflow's own
+    commit. The test reads text and pins no step, so other spellings and other
+    steps can still reach a pull request's head. l3a0/repo-template#93 tracks
+    pinning the steps.
     """
     flow = _called()
     assert flow.count("uses: actions/checkout@") == 3
-    assert re.findall(r"^\s+ref:.*$", flow, re.M) == ["          ref: ${{ job.workflow_sha }}"] * 2
+    refs = re.findall(r"^\s+[\"']?ref[\"']?\s*:.*$", flow, re.M)
+    assert refs == ["          ref: ${{ job.workflow_sha }}"] * 2
     assert flow.count("persist-credentials: false") == 3
-    caller = flow.split("path: caller\n", 1)[1].split("\n      - ", 1)[0]
+    (caller,) = [step for step in flow.split("\n      - ") if "\n          path: caller\n" in step]
     assert (
         "sparse-checkout: |\n"
         "            .github/workflows/board.yml\n"
@@ -5854,7 +5862,7 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     # Anchored, so the key indented into the sparse list above it, which YAML
     # reads as a third path, fails here.
     assert re.search(r"^ {10}sparse-checkout-cone-mode: false$", caller, re.M)
-    assert "repository:" not in caller
+    assert not re.search(r"^\s+[\"']?(?:ref|repository)[\"']?\s*:", caller, re.M)
     assert "actions/checkout" not in _workflow()
 
 
@@ -5884,36 +5892,73 @@ def test_every_action_the_called_workflow_runs_is_pinned_to_a_commit() -> None:
         ), line
 
 
+def _plain_lines(text: str) -> list[str]:
+    """A workflow's lines without blanks, comment lines or trailing comments."""
+    lines = [re.sub(r"\s+#.*$", "", line).rstrip() for line in text.splitlines()]
+    return [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+
+def _on_block(lines: list[str]) -> list[str]:
+    """The indented lines after a workflow's ``on:`` line, up to the next top-level key."""
+    start = lines.index("on:") + 1
+    end = next(i for i in range(start, len(lines)) if not lines[i][0].isspace())
+    return lines[start:end]
+
+
 def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     """Protects the deploy, which only the default branch may make.
 
     ``pull_request`` and ``pull_request_review`` run on a merge ref, which the
-    github-pages environment refuses. ``pull_request_target`` needs ``closed``
-    and ``edited`` listed, or a merged ``Part of`` pull request and a corrected
-    closing link wait for the cron run. It admits only pull requests into
-    ``main``, because GitHub registers a closing link only on a pull request
-    into the default branch. The reusable
-    workflow takes ``workflow_call`` and nothing else, so it never runs on its
-    own.
+    github-pages environment refuses. ``pull_request_target`` runs on the
+    default branch, but GitHub blocks it on public repositories by default
+    since 2026-12-02, so every board run it started ended in
+    ``startup_failure``. A push to a pull request reaches the board through
+    ``workflow_run``, which follows CI's completed runs, so that trigger takes
+    no ``branches`` filter: GitHub matches a filter such as
+    ``branches: [main]`` against the CI run's head branch, which would drop
+    pull requests' CI runs. The reusable workflow takes ``workflow_call`` and
+    nothing else, so it never runs on its own.
+
+    Comments dropped, the caller's top-level keys and its whole ``on:`` block
+    are compared as exact text, apart from the cron line's minutes, which
+    ``test_the_schedule_stays_off_the_hour`` reads. The called workflow's
+    top-level keys and the first two lines of its ``on:`` block are compared
+    the same way, and every line below ``inputs:`` must sit six or more spaces
+    in. So any other spelling of a trigger fails rather than going unread: a
+    quoted key, a space or tab before the colon, a tag, YAML's ``?`` form of a
+    key, or a second document after ``---``. The price is that a new
+    top-level key, such as ``run-name``, or ``secrets`` or ``outputs`` under
+    ``workflow_call``, needs this test edited too.
     """
-    flow = _workflow()
-    on = flow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    triggers = re.findall(r"^  (\w+):", on, re.M)
-    assert triggers == [
-        "issues",
-        "issue_comment",
-        "pull_request_target",
-        "workflow_run",
-        "schedule",
-        "workflow_dispatch",
+    caller = _plain_lines(_workflow())
+    assert [line for line in caller if not line[0].isspace()] == [
+        "name: Board",
+        "on:",
+        "permissions: {}",
+        "concurrency:",
+        "jobs:",
     ]
-    target = on.split("  pull_request_target:\n", 1)[1].split("\n  # ", 1)[0]
-    assert "branches: [main]" in target
-    assert "types: [opened, synchronize, reopened, closed, edited]" in target
-    assert "workflows: [CI]" in on
-    assert "types: [completed]" in on
-    called_on = _called().split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    assert re.findall(r"^  (\w+):", called_on, re.M) == ["workflow_call"]
+    block = _on_block(caller)
+    assert re.fullmatch(r'    - cron: "[\d,]+ \* \* \* \*"', block[6])
+    assert block[:6] + block[7:] == [
+        "  issues:",
+        "  issue_comment:",
+        "  workflow_run:",
+        "    workflows: [CI]",
+        "    types: [completed]",
+        "  schedule:",
+        "  workflow_dispatch:",
+    ]
+    called = _plain_lines(_called())
+    assert [line for line in called if not line[0].isspace()] == [
+        "name: Build board",
+        "on:",
+        "permissions: {}",
+        "jobs:",
+    ]
+    block = _on_block(called)
+    assert block[:2] == ["  workflow_call:", "    inputs:"]
+    assert all(line.startswith("      ") for line in block[2:])
 
 
 def test_the_caller_names_the_ci_workflow_by_its_name() -> None:

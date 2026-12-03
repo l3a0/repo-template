@@ -316,8 +316,9 @@ let ISS = "", PRU = "";
 
    The board's data is one file, board.json, beside this page on GitHub Pages.
    The reusable workflow .github/workflows/build-board.yml in
-   l3a0/repo-template rebuilds it from GitHub on every issue, comment and pull
-   request change and on a schedule, by running scripts/build_board.py. No
+   l3a0/repo-template rebuilds it from GitHub on every issue and comment
+   change, after each CI run and on a schedule, by running
+   scripts/build_board.py. No
    session writes it. A session sets the labels, links and marker lines the
    script reads, and the update-build-board skill in the l3a0 plugin says
    which.
@@ -739,7 +740,7 @@ function stamped() {
      reading, so the decay clause still holds. */
   const head = headOf(STATE)
     ? ` against the default branch at <span class="mono">${esc(headOf(STATE))}</span>` : ``;
-  const how = `Built from GitHub${head} by an Action on each change and on a schedule, and ` +
+  const how = `Built from GitHub${head} by an Action on most changes and on a schedule, and ` +
     `fetched again every ${FETCH_EVERY / 60000} minutes`;
   document.getElementById("foot").innerHTML =
     `<p>${how}, so every figure on it is current as of the stamp above rather than live.` +
@@ -2216,7 +2217,7 @@ function drawLive(live, had) {
   }
 }
 
-/* A GitHub Action rebuilds board.json beside this page on every change and on
+/* A GitHub Action rebuilds board.json beside this page on most changes and on
    a schedule, holding the six sections, so the page fetches it on a timer.
 
    Every section must be present and pass `usableSection`, and a draw that

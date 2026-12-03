@@ -5834,7 +5834,11 @@ def test_every_input_is_an_optional_string_that_defaults_to_empty() -> None:
 
 
 def test_nothing_checks_out_a_pull_requests_code() -> None:
-    """Protects the write token the caller's runs carry on the default branch.
+    """Protects the deploy scopes from a pull request's code.
+
+    The caller's ``workflow_run`` and ``issue_comment`` runs can follow any
+    pull request, a fork's included, and its deploy job holds ``pages: write``
+    and ``id-token: write``.
 
     The caller's checkout takes the default ref, and only its own workflow
     file and the icon its ``icon`` input names. The template's checkouts take
@@ -5891,8 +5895,13 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     github-pages environment refuses. ``pull_request_target`` runs on the
     default branch, but GitHub blocks it on public repositories by default
     since 2026-12-02, so every board run it started ended in
-    ``startup_failure``. None of the three is listed. The reusable workflow
-    takes ``workflow_call`` and nothing else, so it never runs on its own.
+    ``startup_failure``. None of the three is listed, and no trigger is
+    written as a quoted key, which the list below would not read. A push to a
+    pull request reaches the board through ``workflow_run``, which follows
+    CI's completed runs, so that trigger takes no ``branches`` filter: GitHub
+    matches it against the CI run's head branch, which would drop every pull
+    request. The reusable workflow takes ``workflow_call`` and nothing else,
+    so it never runs on its own.
     """
     flow = _workflow()
     on = flow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
@@ -5904,8 +5913,11 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
         "schedule",
         "workflow_dispatch",
     ]
+    assert not re.search(r"^\s+[\"']", on, re.M)
     assert "workflows: [CI]" in on
     assert "types: [completed]" in on
+    follow = on.split("  workflow_run:\n", 1)[1].split("\n  # ", 1)[0]
+    assert "branches" not in follow
     called_on = _called().split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
     assert re.findall(r"^  (\w+):", called_on, re.M) == ["workflow_call"]
 

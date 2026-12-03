@@ -5,7 +5,7 @@ A board written by hand costs session turns on every change and misses any
 change no session saw. This script reads every figure from GitHub and writes
 them as one ``board.json`` beside the page. The reusable workflow
 ``.github/workflows/build-board.yml`` runs it, and each repository's caller,
-``.github/workflows/board.yml``, starts that workflow on every change and on a
+``.github/workflows/board.yml``, starts that workflow on most changes and on a
 schedule. No Claude runs at any step. The judgement the board shows, such as
 which session holds a card and how the owner ranks the work, lives on GitHub
 as labels, links and marker lines.

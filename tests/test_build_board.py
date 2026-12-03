@@ -2296,7 +2296,7 @@ def test_a_tie_with_one_card_in_flight_points_at_that_card_alone(tmp_path: Path)
 # here rather than read from the page, so a change to the page's own text fails.
 OWN_SUBTITLE = "what is in flight, and what to take next"
 OWN_FOOTER = (
-    "Built from GitHub by an Action on each change and on a schedule, and fetched again "
+    "Built from GitHub by an Action on most changes and on a schedule, and fetched again "
     "every 2 minutes, so every figure on it is current as of the stamp above rather than live."
 )
 DESIGN = "https://github.com/octo-org/octo-repo/blob/main/docs/design.md"
@@ -2343,7 +2343,7 @@ def test_the_lines_draw_where_the_caller_asked(tmp_path: Path) -> None:
         f'<a href="{DESIGN}" target="_blank" rel="noopener">the design doc</a>.'
     )
     assert text(ids, "foot").startswith(
-        "Built from GitHub against the default branch at 0a1b2c3 by an Action on each change "
+        "Built from GitHub against the default branch at 0a1b2c3 by an Action on most changes "
         "and on a schedule, and fetched again every 2 minutes,"
     )
     assert '<span class="mono">0a1b2c3</span>' in ids["foot"]["html"]
@@ -2521,7 +2521,7 @@ def test_a_fresh_board_from_github_has_an_empty_banner(tmp_path: Path) -> None:
     assert ids["source"]["hidden"]
     assert text(ids, "source") == ""
     foot = text(ids, "foot")
-    assert foot.startswith("Built from GitHub by an Action on each change and on a schedule")
+    assert foot.startswith("Built from GitHub by an Action on most changes and on a schedule")
     assert "Measured by hand" not in foot
 
 

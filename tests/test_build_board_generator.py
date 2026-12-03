@@ -5843,10 +5843,11 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     The caller's checkout takes the default ref, and only its own workflow
     file and the icon its ``icon`` input names. The template's checkouts take
     the workflow's own commit. No other ``ref`` key appears, plain, quoted or
-    with a space before its colon. That is all this test holds. A key written
-    with a tag, in YAML's ``?`` form or with a capital letter would get past
-    it, and so would a run step or another action that fetches a pull
-    request's head. No test pins the steps yet, as l3a0/repo-template#93
+    with a space before its colon. That is all this test holds. Other
+    spellings get past it, such as a key written with a tag, in YAML's ``?``
+    form, with a capital letter, or inside a ``{...}`` mapping on a step whose
+    ``uses`` is quoted. So would a run step or another action that fetches a
+    pull request's head. No test pins the steps yet, as l3a0/repo-template#93
     records.
     """
     flow = _called()
@@ -5854,7 +5855,7 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     refs = re.findall(r"^\s+[\"']?ref[\"']?\s*:.*$", flow, re.M)
     assert refs == ["          ref: ${{ job.workflow_sha }}"] * 2
     assert flow.count("persist-credentials: false") == 3
-    caller = flow.split("path: caller\n", 1)[1].split("\n      - ", 1)[0]
+    (caller,) = [step for step in flow.split("\n      - ") if "\n          path: caller\n" in step]
     assert (
         "sparse-checkout: |\n"
         "            .github/workflows/board.yml\n"

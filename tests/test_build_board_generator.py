@@ -5834,7 +5834,7 @@ def test_every_input_is_an_optional_string_that_defaults_to_empty() -> None:
 
 
 def test_nothing_checks_out_a_pull_requests_code() -> None:
-    """Protects the write token ``pull_request_target`` runs with.
+    """Protects the write token the caller's runs carry on the default branch.
 
     The caller's checkout takes the default ref, and only its own workflow
     file and the icon its ``icon`` input names. The template's checkouts take
@@ -5888,13 +5888,11 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     """Protects the deploy, which only the default branch may make.
 
     ``pull_request`` and ``pull_request_review`` run on a merge ref, which the
-    github-pages environment refuses. ``pull_request_target`` needs ``closed``
-    and ``edited`` listed, or a merged ``Part of`` pull request and a corrected
-    closing link wait for the cron run. It admits only pull requests into
-    ``main``, because GitHub registers a closing link only on a pull request
-    into the default branch. The reusable
-    workflow takes ``workflow_call`` and nothing else, so it never runs on its
-    own.
+    github-pages environment refuses. ``pull_request_target`` runs on the
+    default branch, but GitHub blocks it on public repositories by default
+    since 2026-12-02, so every board run it started ended in
+    ``startup_failure``. None of the three is listed. The reusable workflow
+    takes ``workflow_call`` and nothing else, so it never runs on its own.
     """
     flow = _workflow()
     on = flow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
@@ -5902,14 +5900,10 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     assert triggers == [
         "issues",
         "issue_comment",
-        "pull_request_target",
         "workflow_run",
         "schedule",
         "workflow_dispatch",
     ]
-    target = on.split("  pull_request_target:\n", 1)[1].split("\n  # ", 1)[0]
-    assert "branches: [main]" in target
-    assert "types: [opened, synchronize, reopened, closed, edited]" in target
     assert "workflows: [CI]" in on
     assert "types: [completed]" in on
     called_on = _called().split("\non:\n", 1)[1].split("\npermissions:", 1)[0]

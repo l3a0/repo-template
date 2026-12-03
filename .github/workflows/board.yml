@@ -23,14 +23,18 @@ name: Board
 #
 # Every trigger below except workflow_dispatch fires only once this file is on
 # main, and every one of them runs on the default branch, which is the only
-# branch the github-pages environment lets deploy. Since 2025-12-08 that holds
-# for pull_request_target too, whatever a pull request's base, as GitHub's
-# changelog of 2025-11-07 states. Its filter admits only pull requests into
-# main, because GitHub registers a closing link only on a pull request into
-# the default branch. One into another base still reaches the board, through
-# its Part of line, on the next run of any kind. pull_request and
-# pull_request_review run on a merge ref instead, and check_suite never fires
-# for a suite GitHub Actions created, so neither is here.
+# branch the github-pages environment lets deploy. No trigger here fires on a
+# pull request's own events. pull_request and pull_request_review run on a
+# merge ref, which that environment refuses, and check_suite never fires for a
+# suite GitHub Actions created. pull_request_target runs on the default branch,
+# but since 2026-12-02 GitHub blocks it on public repositories by default, and
+# every board run it started there ended in startup_failure, as
+# https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
+# describes. So a push to a pull request reaches the board through the CI run
+# it starts, which workflow_run below follows, and a merge that closes an
+# issue reaches it through `issues`. A body edit, such as a corrected closing
+# link, and a pull request closed without merging wait for the next run of any
+# kind.
 #
 # The reusable workflow checks out no pull request's code, no step reads the
 # event payload, and every action it runs is named by a commit SHA, which its
@@ -38,12 +42,6 @@ name: Board
 on:
   issues:
   issue_comment:
-  # Its default types are opened, synchronize and reopened. A merged Part of
-  # pull request closes no issue, so without `closed` it would read as open
-  # until the cron run, and without `edited` so would a corrected closing link.
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, closed, edited]
   # The only event that fires when ci.yml's checks settle. CodeQL's default
   # setup has no workflow file here, so its result reaches the board on the
   # next run of any kind.

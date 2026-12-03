@@ -5842,14 +5842,16 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
 
     The caller's checkout takes the default ref, and only its own workflow
     file and the icon its ``icon`` input names. The template's checkouts take
-    the workflow's own commit. No other ``ref:`` appears, so no checkout step
-    takes a pull request's head. That is all this test holds: a run step or
-    another action could still fetch one, and no test pins the steps yet, as
-    l3a0/repo-template#93 records.
+    the workflow's own commit. No other ``ref`` key appears, quoted or with a
+    space before its colon, so no checkout step takes a pull request's head.
+    That is all this test holds: a run step or another action could still
+    fetch one, and no test pins the steps yet, as l3a0/repo-template#93
+    records.
     """
     flow = _called()
     assert flow.count("uses: actions/checkout@") == 3
-    assert re.findall(r"^\s+ref:.*$", flow, re.M) == ["          ref: ${{ job.workflow_sha }}"] * 2
+    refs = re.findall(r"^\s+[\"']?ref[\"']?\s*:.*$", flow, re.M)
+    assert refs == ["          ref: ${{ job.workflow_sha }}"] * 2
     assert flow.count("persist-credentials: false") == 3
     caller = flow.split("path: caller\n", 1)[1].split("\n      - ", 1)[0]
     assert (
@@ -5860,7 +5862,7 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     # Anchored, so the key indented into the sparse list above it, which YAML
     # reads as a third path, fails here.
     assert re.search(r"^ {10}sparse-checkout-cone-mode: false$", caller, re.M)
-    assert "repository:" not in caller
+    assert not re.search(r"[\"']?repository[\"']?\s*:", caller)
     assert "actions/checkout" not in _workflow()
 
 
@@ -5917,10 +5919,16 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     pull requests' CI runs. The reusable workflow takes ``workflow_call`` and
     nothing else, so it never runs on its own.
 
-    Each file's top-level keys and its ``on:`` block are compared as exact
-    text, with comments dropped. So any other spelling of a trigger fails
-    rather than going unread: a quoted key, a space or tab before the colon, a
-    tag, YAML's ``?`` form of a key, or a second document after ``---``.
+    Comments dropped, the caller's top-level keys and its whole ``on:`` block
+    are compared as exact text, apart from the cron line's minutes, which
+    ``test_the_schedule_stays_off_the_hour`` reads. The called workflow's
+    top-level keys and the first two lines of its ``on:`` block are compared
+    the same way, and every line below ``inputs:`` must sit six or more spaces
+    in. So any other spelling of a trigger fails rather than going unread: a
+    quoted key, a space or tab before the colon, a tag, YAML's ``?`` form of a
+    key, or a second document after ``---``. The price is that a new
+    top-level key, such as ``run-name``, or ``secrets`` or ``outputs`` under
+    ``workflow_call``, needs this test edited too.
     """
     caller = _plain_lines(_workflow())
     assert [line for line in caller if not line[0].isspace()] == [
@@ -5930,14 +5938,15 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
         "concurrency:",
         "jobs:",
     ]
-    assert _on_block(caller) == [
+    block = _on_block(caller)
+    assert re.fullmatch(r'    - cron: "[\d,]+ \* \* \* \*"', block[6])
+    assert block[:6] + block[7:] == [
         "  issues:",
         "  issue_comment:",
         "  workflow_run:",
         "    workflows: [CI]",
         "    types: [completed]",
         "  schedule:",
-        '    - cron: "8,38 * * * *"',
         "  workflow_dispatch:",
     ]
     called = _plain_lines(_called())

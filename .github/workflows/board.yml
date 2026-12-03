@@ -15,11 +15,11 @@ name: Board
 # them need, because a called workflow can only narrow what its caller grants.
 #
 # An issue's label or body edit, or a comment on an issue or a pull request,
-# starts a run through `issues` and `issue_comment`. A "blocked by" link and a sub-issue start none, because
-# GitHub Actions lists no trigger for either, so the session that sets one
-# dispatches this workflow on main through workflow_dispatch. The l3a0
-# plugin's update-build-board skill names the command and the moments that
-# need it.
+# starts a run through `issues` and `issue_comment`. A "blocked by" link and a
+# sub-issue start none, because GitHub Actions lists no trigger for either, so
+# the session that sets one dispatches this workflow on main through
+# workflow_dispatch. The l3a0 plugin's update-build-board skill names the
+# command and the moments that need it.
 #
 # Every trigger below except workflow_dispatch fires only once this file is on
 # main, and every one of them runs on the default branch, which is the only
@@ -28,17 +28,17 @@ name: Board
 # a fork's included, but each runs the default branch's file and checks out
 # none of the pull request's code. pull_request and pull_request_review run on
 # a merge ref, which that environment refuses, and check_suite never fires for
-# a suite GitHub Actions created. pull_request_target runs on the default branch,
-# but since 2026-12-02 GitHub blocks it on public repositories by default, and
-# every board run it started there ended in startup_failure, as
+# a suite GitHub Actions created. pull_request_target runs on the default
+# branch, but since 2026-12-02 GitHub blocks it on public repositories by
+# default, and every board run it started there ended in startup_failure, as
 # https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
-# describes. So a push to a pull request reaches the board through the CI run
-# it starts, which workflow_run below follows, and a merge that closes an
-# issue reaches it through `issues`. Any other pull request change waits for
-# the next run of any kind. That covers a body edit, such as a corrected
-# closing link, a submitted review, a label or title change, a close without
-# merging, and opening or pushing a branch that conflicts with its base, which
-# starts no CI run.
+# describes. So opening a pull request or pushing to it reaches the board
+# through the CI run that starts, which workflow_run below follows, and a
+# merge that closes an issue reaches it through `issues`. Any other pull
+# request change waits for the next run of any kind. That covers a body
+# edit, such as a corrected closing link, a submitted review, a label or title
+# change, a close without merging, and opening or pushing a branch that
+# conflicts with its base, which starts no CI run.
 #
 # The reusable workflow checks out no pull request's code, no step reads the
 # event payload, and every action it runs is named by a commit SHA, which its

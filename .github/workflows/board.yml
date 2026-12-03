@@ -32,8 +32,8 @@ name: Board
 # branch, but since 2026-12-02 GitHub blocks it on public repositories by
 # default, and every board run it started there ended in startup_failure, as
 # https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
-# describes. So opening a pull request or pushing to it reaches the board
-# through the CI run that starts, which workflow_run below follows, and a
+# describes. So opening, reopening or pushing to a pull request reaches the
+# board through the CI run that starts, which workflow_run below follows, and a
 # merge that closes an issue reaches it through `issues`. Any other pull
 # request change waits for the next run of any kind. That covers a body
 # edit, such as a corrected closing link, a submitted review, a label or title

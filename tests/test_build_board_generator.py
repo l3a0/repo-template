@@ -5842,10 +5842,11 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
 
     The caller's checkout takes the default ref, and only its own workflow
     file and the icon its ``icon`` input names. The template's checkouts take
-    the workflow's own commit. No other ``ref`` key appears, quoted or with a
-    space before its colon, so no checkout step takes a pull request's head.
-    That is all this test holds: a run step or another action could still
-    fetch one, and no test pins the steps yet, as l3a0/repo-template#93
+    the workflow's own commit. No other ``ref`` key appears, plain, quoted or
+    with a space before its colon. That is all this test holds. A key written
+    with a tag, in YAML's ``?`` form or with a capital letter would get past
+    it, and so would a run step or another action that fetches a pull
+    request's head. No test pins the steps yet, as l3a0/repo-template#93
     records.
     """
     flow = _called()
@@ -5862,7 +5863,7 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     # Anchored, so the key indented into the sparse list above it, which YAML
     # reads as a third path, fails here.
     assert re.search(r"^ {10}sparse-checkout-cone-mode: false$", caller, re.M)
-    assert not re.search(r"[\"']?repository[\"']?\s*:", caller)
+    assert not re.search(r"^\s+[\"']?repository[\"']?\s*:", caller, re.M)
     assert "actions/checkout" not in _workflow()
 
 

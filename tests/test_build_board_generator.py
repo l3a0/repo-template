@@ -5840,15 +5840,13 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     pull request, a fork's included, and the called workflow's deploy job
     holds ``pages: write`` and ``id-token: write``.
 
-    The caller's checkout takes the default ref, and only its own workflow
-    file and the icon its ``icon`` input names. The template's checkouts take
-    the workflow's own commit. No other ``ref`` key appears, plain, quoted or
-    with a space before its colon. That is all this test holds. Other
-    spellings get past it, such as a key written with a tag, in YAML's ``?``
-    form, with a capital letter, or inside a ``{...}`` mapping on a step whose
-    ``uses`` is quoted. So would a run step or another action that fetches a
-    pull request's head. No test pins the steps yet, as l3a0/repo-template#93
-    records.
+    The test reads ``ref`` and ``repository`` keys written plainly, quoted or
+    with a space before the colon. The caller's checkout step holds neither
+    key, so it takes the default ref, and it names its workflow file and the
+    icon its ``icon`` input names. Each other ``ref`` is the workflow's own
+    commit. The test reads text and pins no step, so other spellings and other
+    steps can still reach a pull request's head. l3a0/repo-template#93 tracks
+    pinning the steps.
     """
     flow = _called()
     assert flow.count("uses: actions/checkout@") == 3
@@ -5864,7 +5862,7 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     # Anchored, so the key indented into the sparse list above it, which YAML
     # reads as a third path, fails here.
     assert re.search(r"^ {10}sparse-checkout-cone-mode: false$", caller, re.M)
-    assert not re.search(r"^\s+[\"']?repository[\"']?\s*:", caller, re.M)
+    assert not re.search(r"^\s+[\"']?(?:ref|repository)[\"']?\s*:", caller, re.M)
     assert "actions/checkout" not in _workflow()
 
 

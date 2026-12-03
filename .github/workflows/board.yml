@@ -37,8 +37,8 @@ name: Board
 # issue reaches it through `issues`. Any other pull request change waits for
 # the next run of any kind. That covers a body edit, such as a corrected
 # closing link, a submitted review, a label or title change, a close without
-# merging, and a push to a branch that conflicts with its base, which starts
-# no CI run.
+# merging, and opening or pushing a branch that conflicts with its base, which
+# starts no CI run.
 #
 # The reusable workflow checks out no pull request's code, no step reads the
 # event payload, and every action it runs is named by a commit SHA, which its

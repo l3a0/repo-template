@@ -66,9 +66,8 @@ name: Build board
 # 2. The caller's workflow_run and issue_comment runs can follow any pull
 #    request, a fork's included, and this workflow's deploy job holds pages:
 #    write and id-token: write, so nothing here checks out or fetches a pull
-#    request's code. The caller's own checkout takes the default ref, the
-#    other takes this workflow's commit, and no run step calls git or gh
-#    itself.
+#    request's code. The caller's own checkout takes the default ref, and the
+#    other two take this workflow's commit.
 # 3. Every action is named by a full commit SHA, with its release in a
 #    trailing comment. A tag can be moved to another commit. The deploy job
 #    holds pages: write and id-token: write, and the build job's upload

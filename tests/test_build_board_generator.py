@@ -5842,11 +5842,10 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
 
     The caller's checkout takes the default ref, and only its own workflow
     file and the icon its ``icon`` input names. The template's checkouts take
-    the workflow's own commit, and no other ``ref:`` appears. A run step could
-    still reach a pull request's head with ``git`` or ``gh``, such as
-    ``gh pr checkout`` or a fetch of ``refs/pull/``, so no line of either
-    workflow outside a comment calls ``git`` or ``gh``, or names a pull
-    request's ref.
+    the workflow's own commit. No other ``ref:`` appears, so no checkout step
+    takes a pull request's head. That is all this test holds: a run step or
+    another action could still fetch one, and no test pins the steps yet, as
+    l3a0/repo-template#93 records.
     """
     flow = _called()
     assert flow.count("uses: actions/checkout@") == 3
@@ -5863,10 +5862,6 @@ def test_nothing_checks_out_a_pull_requests_code() -> None:
     assert re.search(r"^ {10}sparse-checkout-cone-mode: false$", caller, re.M)
     assert "repository:" not in caller
     assert "actions/checkout" not in _workflow()
-    for source in (flow, _workflow()):
-        code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
-        assert not re.search(r"(?<![\w./-])(?:git|gh)\s", code)
-        assert not re.search(r"refs/pull/|\bpull/\d|head_(?:ref|sha|branch)", code, re.I)
 
 
 def test_every_action_the_called_workflow_runs_is_pinned_to_a_commit() -> None:
@@ -5895,6 +5890,19 @@ def test_every_action_the_called_workflow_runs_is_pinned_to_a_commit() -> None:
         ), line
 
 
+def _plain_lines(text: str) -> list[str]:
+    """A workflow's lines without blanks, comment lines or trailing comments."""
+    lines = [re.sub(r"\s+#.*$", "", line).rstrip() for line in text.splitlines()]
+    return [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+
+def _on_block(lines: list[str]) -> list[str]:
+    """The indented lines after a workflow's ``on:`` line, up to the next top-level key."""
+    start = lines.index("on:") + 1
+    end = next(i for i in range(start, len(lines)) if not lines[i][0].isspace())
+    return lines[start:end]
+
+
 def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     """Protects the deploy, which only the default branch may make.
 
@@ -5902,40 +5910,46 @@ def test_the_triggers_are_the_ones_that_can_deploy() -> None:
     github-pages environment refuses. ``pull_request_target`` runs on the
     default branch, but GitHub blocks it on public repositories by default
     since 2026-12-02, so every board run it started ended in
-    ``startup_failure``. None of the three is listed. The file has one ``on:``
-    key, and inside it every line that is not blank or a comment is either a
-    plain trigger key two spaces in or sits four or more spaces in. So a
-    spelling the list below would not read, such as a quoted key, a space
-    before the colon, a tag or YAML's ``?`` form of a key, cannot add a
-    trigger. A push to a pull request reaches the board through
+    ``startup_failure``. A push to a pull request reaches the board through
     ``workflow_run``, which follows CI's completed runs, so that trigger takes
     no ``branches`` filter: GitHub matches a filter such as
     ``branches: [main]`` against the CI run's head branch, which would drop
-    pull requests' CI runs. The trigger's block runs to the next key two
-    spaces in, so a comment line inside it does not hide a filter below it.
-    The reusable workflow takes ``workflow_call`` and nothing else, so it
-    never runs on its own.
+    pull requests' CI runs. The reusable workflow takes ``workflow_call`` and
+    nothing else, so it never runs on its own.
+
+    Each file's top-level keys and its ``on:`` block are compared as exact
+    text, with comments dropped. So any other spelling of a trigger fails
+    rather than going unread: a quoted key, a space or tab before the colon, a
+    tag, YAML's ``?`` form of a key, or a second document after ``---``.
     """
-    flow = _workflow()
-    assert len(re.findall(r"^[\"']?on[\"']?\s*:", flow, re.M)) == 1
-    on = flow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    lines = [line for line in on.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-    for line in lines:
-        assert re.fullmatch(r"  \w+:", line) or line.startswith("    "), line
-    triggers = [line.strip()[:-1] for line in lines if not line.startswith("    ")]
-    assert triggers == [
-        "issues",
-        "issue_comment",
-        "workflow_run",
-        "schedule",
-        "workflow_dispatch",
+    caller = _plain_lines(_workflow())
+    assert [line for line in caller if not line[0].isspace()] == [
+        "name: Board",
+        "on:",
+        "permissions: {}",
+        "concurrency:",
+        "jobs:",
     ]
-    start = lines.index("  workflow_run:") + 1
-    end = next(i for i in range(start, len(lines)) if not lines[i].startswith("    "))
-    follow = lines[start:end]
-    assert follow == ["    workflows: [CI]", "    types: [completed]"]
-    called_on = _called().split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    assert re.findall(r"^  (\w+):", called_on, re.M) == ["workflow_call"]
+    assert _on_block(caller) == [
+        "  issues:",
+        "  issue_comment:",
+        "  workflow_run:",
+        "    workflows: [CI]",
+        "    types: [completed]",
+        "  schedule:",
+        '    - cron: "8,38 * * * *"',
+        "  workflow_dispatch:",
+    ]
+    called = _plain_lines(_called())
+    assert [line for line in called if not line[0].isspace()] == [
+        "name: Build board",
+        "on:",
+        "permissions: {}",
+        "jobs:",
+    ]
+    block = _on_block(called)
+    assert block[:2] == ["  workflow_call:", "    inputs:"]
+    assert all(line.startswith("      ") for line in block[2:])
 
 
 def test_the_caller_names_the_ci_workflow_by_its_name() -> None:

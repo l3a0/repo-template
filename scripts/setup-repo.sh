@@ -30,11 +30,11 @@
 #
 # `strict_required_status_checks_policy` asks that a branch hold the current
 # `main`, with its required checks passed on that head, before it merges.
-# README.md's entry for the ruleset says why, what it costs, and that a merge
-# through the admin bypass skips it.
+# README.md's entry for the ruleset says why, what it costs, and that an
+# admin's push or merge through the bypass skips it.
 #
 # The live ruleset changes only when this script runs again after the ruleset
-# file changes on `main`.
+# file changes.
 
 set -euo pipefail
 

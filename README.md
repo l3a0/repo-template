@@ -25,18 +25,19 @@ from whichever copy it was cloned off.
 - **[.github/rulesets/default.json](.github/rulesets/default.json)** makes
   `main` require a pull request, a squash merge, linear history, CodeQL, and
   both status checks. It is the ruleset both sibling repos run, with the
-  required checks retargeted. Its `strict_required_status_checks_policy` is
-  on, so a pull request's branch must hold the current `main`, with its
-  required checks passed on that head, before it merges. With it off, two pull
-  requests in l3a0/ithildin-runtime that each passed against an older `main`
-  merged minutes apart on 2026-12-10 and turned `main` red together. The price
-  is that every other open pull request merges `main` and waits for CI again
-  after each merge. A merge through the ruleset's admin bypass skips the flag,
-  like every other rule. A merge needs that bypass while the review rule asks
-  for an approval from someone other than the last pusher and one login opens
-  and merges every pull request, so there the flag marks a stale branch rather
-  than refusing it. The live ruleset changes only when `scripts/setup-repo.sh`
-  runs again after the file changes.
+  required checks retargeted and, unlike either of them,
+  `strict_required_status_checks_policy` on. So a pull request's branch must
+  hold the current `main`, with its required checks passed on that head,
+  before it merges. With it off, two pull requests in l3a0/ithildin-runtime
+  that each passed against an older `main` merged minutes apart on 2026-12-10
+  and turned `main` red together. The price is that every other open pull
+  request merges `main` and waits for CI again after each merge. An admin's
+  push or merge through the ruleset's bypass, which this file sets to
+  `always`, skips the flag like every other rule. A merge needs that bypass
+  while the review rule asks for an approval from someone other than the last
+  pusher and one login opens and merges every pull request, so there the flag
+  marks a stale branch rather than refusing it. The live ruleset changes only
+  when `scripts/setup-repo.sh` runs again after the file changes.
 - **[.github/labels.json](.github/labels.json)** is the label set the triage
   rule in CLAUDE.md and the build board expect to exist.
 - **[.github/dependabot.yml](.github/dependabot.yml)** groups minor and patch
